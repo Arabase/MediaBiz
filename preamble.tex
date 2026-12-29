@@ -1,0 +1,210 @@
+% !TEX program = xelatex
+\documentclass[11pt, a4paper]{article}
+
+% --- 1. Геометрия страницы (альбомная ориентация) ---
+\usepackage[
+a4paper,
+landscape,
+top=1.4cm,
+bottom=1.6cm,
+left=1.2cm,
+right=1.2cm,
+headheight=14pt
+]{geometry}
+
+% --- 2. Языки и шрифты (XeLaTeX + Polyglossia) ---
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+\setotherlanguage{arabic}
+
+% Основной шрифт для кириллицы и латиницы (замените на DejaVu Serif / Liberation Serif при необходимости)
+\setmainfont{DejaVu Serif}
+\setsansfont{DejaVu Sans}
+\setmonofont{DejaVu Sans Mono}
+
+% Арабский шрифт (Noto Naskh Arabic с увеличенным масштабом для читаемости огласовок)
+\newfontfamily\arabicfont[
+Script=Arabic,
+Scale=1.35,
+WordSpace=1.3
+]{Noto Naskh Arabic}
+
+% --- 3. Таблицы, цвета и утилиты (Экономичный режим печати) ---
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{etoolbox}
+\usepackage[table]{xcolor}
+
+% Цветовая палитра (экономия тонера/чернил: светлые фоны, акцент на тексте и линиях)
+\definecolor{AccentNavy}{HTML}{1B365D}    % Фирменный тёмно-синий для заголовков и рамок
+\definecolor{HeaderBg}{HTML}{FFFFFF}      % Очень светлый серый фон шапки (вместо тёмной заливки)
+%\definecolor{HeaderBg}{HTML}{F1F5F9}      % Очень светлый серый фон шапки (вместо тёмной заливки)
+\definecolor{HeaderFg}{HTML}{1B365D}      % Тёмно-синий текст шапки
+\definecolor{SubHeadBg}{HTML}{F8FAFC}     % Почти белый фон подглав
+\definecolor{BorderGray}{HTML}{CBD5E1}    % Тонкие светло-серые линии сетки
+\definecolor{MutedText}{HTML}{334155}     % Чёткий тёмно-серый для примечаний
+
+\arrayrulecolor{BorderGray}
+\renewcommand{\arraystretch}{1.45}        % Комфортный вертикальный отступ для огласовок
+
+% --- 4. Колонтитулы и нумерация страниц ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{MutedText}\textbf{Арабско-русский словарь СМИ, дипломатии и бизнеса}}
+\fancyhead[R]{\small\color{MutedText}\arabicfont{المُعْجَمُ الدِّبْلُومَاسِيُّ وَالِاقْتِصَادِيُّ}}
+\fancyfoot[C]{\small\color{MutedText}Стр. \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% --- 5. Навигация и оглавление (Hyperref) ---
+%\usepackage[
+%unicode,
+%colorlinks=true,
+%linkcolor=AccentNavy,
+%urlcolor=AccentNavy,
+%bookmarksnumbered=true
+%]{hyperref}
+% --- 5. Навигация и оглавление (Hyperref — подключать в самом конце преамбулы!) ---
+\usepackage[
+unicode,
+bookmarks=true,
+bookmarksopen=true,
+bookmarksopenlevel=2,
+bookmarksnumbered=true,
+colorlinks=true,
+linkcolor=AccentNavy,
+urlcolor=AccentNavy
+]{hyperref}
+
+
+% --- 6. Вспомогательные макросы для ячеек и разделов ---
+
+% Вывод арабской ячейки: если передан "-", ставит прочерк; слеш "/" выводит основным шрифтом
+\newcommand{\ar}[1]{%
+	\ifstrequal{#1}{-}{%
+		\textcolor{MutedText}{\textemdash}%
+	}{%
+		\begingroup
+		\def\temp{#1}%
+		\patchcmd{\temp}{/ -}{\textrussian{/ \textemdash}}{}{}%
+		\patchcmd{\temp}{- /}{\textrussian{\textemdash\ /}}{}{}%
+		\patchcmd{\temp}{ / }{\textrussian{ / }}{}{}%
+		\textarabic{\temp}%
+		\endgroup
+	}%
+}
+
+\makeatletter
+\newcommand{\tabinput}[1]{\@@input #1 }
+\makeatother
+
+% Заголовок крупной темы (экономичный вариант: белый фон + контурная рамка)
+\newcommand{\vocabtheme}[2]{%
+	\clearpage
+	\phantomsection
+	\addcontentsline{toc}{section}{#1 — \textarabic{#2}}%
+	\begingroup
+	\setlength{\fboxrule}{1.2pt}%
+	\setlength{\fboxsep}{6pt}%
+	\noindent\fcolorbox{AccentNavy}{white}{%
+		\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+			\textbf{\Large\color{AccentNavy}#1}\hfill\textbf{\Large\color{AccentNavy}\textarabic{#2}}%
+		}%
+	}\par\vspace{8pt}%
+	\endgroup
+}
+
+
+% Счётчик для уникальных якорей закладок подглав
+\newcounter{vocabsubcnt}
+
+\newcommand{\vocabsub}[2]{%
+	\multicolumn{9}{|>{\cellcolor{SubHeadBg}}l|}{%
+		\stepcounter{vocabsubcnt}%
+		\pdfbookmark[2]{#1}{sub.\thevocabsubcnt}%
+		\textbf{\large #1} \hfill \textbf{\large\textarabic{#2}}%
+	} \\* \hline
+}
+
+
+% --- 7. Главный макрос записи словаря (\ve) ---
+% Сигнатура (9 аргументов):
+% #1: ID
+% #2: Past / Sg (Прошедшее время или Ед. число)
+% #3: Pres / Pl (Настоящее время или Мн. число)
+% #4: Masdar    (Масдар или "-")
+% #5: Prep      (Предлог управления или "-")
+% #6: Translation (Перевод)
+% #7: Example_Ar  (Пример словосочетания на арабском)
+% #8: Example_Ru  (Перевод примера)
+% #9: Notes       (Примечания: порода, корень, род)
+\newcommand{\ve}[9]{%
+	\texttt{\small #1} &
+	\ar{#4} &
+	\ar{#3} &
+	\ar{#2} &
+	\ar{#5} &
+	#6 &
+	\ar{#7} &
+	#8 &
+	{\footnotesize\color{MutedText}#9} \\ \hline
+}
+
+% --- 8. Окружение таблицы словаря (vocabtable) ---
+% Порядок колонок слева направо:
+% ID | Масдар | Наст./Мн.ч. | Прош./Ед.ч. | Предл. | Перевод | Пример (AR) | Пример (RU) | Примечания
+% --- 8. Окружение таблицы словаря (точная подгонка под 27.5 см) ---
+\newenvironment{vocabtable}{%
+	\begingroup
+	\setlength{\tabcolsep}{3.5pt}%
+	\begin{longtable}{|
+			>{\centering\arraybackslash}p{0.8cm}|                 % №
+			>{\raggedleft\arraybackslash}p{2.25cm}|               % Масдар
+			>{\raggedleft\arraybackslash}p{2.25cm}|               % Наст. / Мн.
+			>{\raggedleft\arraybackslash}p{2.25cm}|               % Прош. / Ед.
+			>{\centering\arraybackslash}p{1.05cm}|                % Предл.
+			>{\raggedright\arraybackslash\hspace{0pt}}p{4.0cm}|   % Перевод (разрешён перенос 1-го слова)
+			>{\raggedleft\arraybackslash}p{4.4cm}|                % Пример (AR)
+			>{\raggedright\arraybackslash\hspace{0pt}}p{4.1cm}|   % Пример (RU) (разрешён перенос 1-го слова)
+			>{\raggedright\arraybackslash\hspace{0pt}}p{2.9cm}|   % Примечания (разрешён перенос 1-го слова)
+		}
+		\arrayrulecolor{AccentNavy}\hline
+		\rowcolor{HeaderBg}
+		\color{HeaderFg}\textbf{№} &
+		\color{HeaderFg}\textbf{Масдар} &
+		\color{HeaderFg}\textbf{Наст. / Мн.} &
+		\color{HeaderFg}\textbf{Прош. / Ед.} &
+		\color{HeaderFg}\textbf{Предл.} &
+		\color{HeaderFg}\textbf{Перевод} &
+		\color{HeaderFg}\textbf{Пример (AR)} &
+		\color{HeaderFg}\textbf{Пример (RU)} &
+		\color{HeaderFg}\textbf{Примечания} \\ \hline\hline
+		\arrayrulecolor{BorderGray}
+		\endfirsthead
+		
+		\arrayrulecolor{AccentNavy}\hline
+		\rowcolor{HeaderBg}
+		\color{HeaderFg}\textbf{№} &
+		\color{HeaderFg}\textbf{Масдар} &
+		\color{HeaderFg}\textbf{Наст. / Мн.} &
+		\color{HeaderFg}\textbf{Прош. / Ед.} &
+		\color{HeaderFg}\textbf{Предл.} &
+		\color{HeaderFg}\textbf{Перевод} &
+		\color{HeaderFg}\textbf{Пример (AR)} &
+		\color{HeaderFg}\textbf{Пример (RU)} &
+		\color{HeaderFg}\textbf{Примечания} \\ \hline\hline
+		\arrayrulecolor{BorderGray}
+		\endhead
+		
+		\hline
+		\multicolumn{9}{r}{\footnotesize\color{MutedText}\textit{Продолжение на следующей странице...}} \\
+		\endfoot
+		
+		\endlastfoot
+	}{%
+	\end{longtable}
+	\endgroup
+}
